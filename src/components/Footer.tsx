@@ -1,88 +1,105 @@
+import { MapPin, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { MapPin, ShieldCheck, Sparkles } from "lucide-react";
+import { OrIsraelLogo } from "@/components/or-israel-logo";
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-[#071529] text-slate-300">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-4">
-          <div className="md:col-span-2">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-[#F2C96B] ring-1 ring-[#D4A039]/40">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="text-base font-bold text-white">
-                  Or Israel México
-                </div>
-                <div className="text-xs text-slate-400">
-                  Club de Socios y Rifas Mensuales
-                </div>
-              </div>
-            </div>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-400">
+    <footer className="border-t border-white/[0.08] bg-[#06101E] text-slate-300">
+      <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
+        <div className="grid gap-12 md:grid-cols-12">
+          <div className="md:col-span-6">
+            <Link href="/" className="group inline-flex items-center">
+              <OrIsraelLogo
+                variant="light"
+                size="md"
+                showSubtitle
+                subtitle="Club de Socios y Rifas Mensuales"
+              />
+            </Link>
+            <p className="mt-6 max-w-md text-sm leading-relaxed text-slate-400">
               Tu aportación mensual recurrente sostiene las tefilot diarias, los
               desayunos después de Shajarit, las clases de Torá, el Irgún
               infantil y las seudot de Shabat en nuestra comunidad de
               Tecamachalco.
             </p>
-            <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-[#F2C96B]" />
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
+              <span className="inline-flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 text-[#D8B76A]" />
                 Tecamachalco, Estado de México
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                Respetamos Shabat y Jaguim en todos nuestros envíos
+              <span className="inline-flex items-center gap-2">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400/90" />
+                Guardia Halájica de Shabat y Jaguim activa
               </span>
             </div>
           </div>
 
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F2C96B]">
+          <div className="md:col-span-3">
+            <h3 className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#D8B76A]">
               Plataforma
             </h3>
-            <ul className="mt-3 space-y-2 text-sm">
+            <ul className="mt-4 space-y-3 text-sm text-slate-400">
               <li>
-                <Link href="/#planes" className="hover:text-white transition-colors">
+                <Link
+                  href="/#planes"
+                  className="transition-colors duration-200 hover:text-[#FAF8F3]"
+                >
                   Niveles de Suscripción
                 </Link>
               </li>
               <li>
-                <Link href="/#beneficios" className="hover:text-white transition-colors">
+                <Link
+                  href="/#beneficios"
+                  className="transition-colors duration-200 hover:text-[#FAF8F3]"
+                >
                   Beneficios y Patrocinadores
                 </Link>
               </li>
               <li>
-                <Link href="/#ganadores" className="hover:text-white transition-colors">
+                <Link
+                  href="/#ganadores"
+                  className="transition-colors duration-200 hover:text-[#FAF8F3]"
+                >
                   Muro de Ganadores
                 </Link>
               </li>
               <li>
-                <Link href="/#reglas" className="hover:text-white transition-colors">
+                <Link
+                  href="/#reglas"
+                  className="transition-colors duration-200 hover:text-[#FAF8F3]"
+                >
                   Reglas y Sorteo Auditable
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F2C96B]">
+          <div className="md:col-span-3">
+            <h3 className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#D8B76A]">
               Accesos Directos
             </h3>
-            <ul className="mt-3 space-y-2 text-sm">
+            <ul className="mt-4 space-y-3 text-sm text-slate-400">
               <li>
-                <Link href="/mi-cuenta" className="hover:text-white transition-colors">
+                <Link
+                  href="/mi-cuenta"
+                  className="transition-colors duration-200 hover:text-[#FAF8F3]"
+                >
                   Portal del Socio
                 </Link>
               </li>
               <li>
-                <Link href="/admin" className="hover:text-white transition-colors">
+                <Link
+                  href="/admin"
+                  className="transition-colors duration-200 hover:text-[#FAF8F3]"
+                >
                   Panel de Administración
                 </Link>
               </li>
               <li>
-                <Link href="/#faq" className="hover:text-white transition-colors">
+                <Link
+                  href="/#faq"
+                  className="transition-colors duration-200 hover:text-[#FAF8F3]"
+                >
                   Preguntas Frecuentes
                 </Link>
               </li>
@@ -90,13 +107,15 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center">
+        <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-white/[0.08] pt-7 text-xs text-slate-500 sm:flex-row sm:items-center">
           <p>
             © {new Date().getFullYear()} Or Israel México · Club de Socios
             Comunitario. Pagos procesados de forma segura con Mercado Pago
             México.
           </p>
-          <p>Sorteos mensuales con padrón congelado y verificación SHA-256.</p>
+          <p className="font-mono-code text-[11px] tracking-wide text-slate-500">
+            Padrón congelado · Verificación SHA-256
+          </p>
         </div>
       </div>
     </footer>

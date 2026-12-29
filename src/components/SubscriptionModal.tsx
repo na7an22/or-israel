@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   CheckCircle2,
@@ -12,7 +12,9 @@ import {
   Ticket,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { EDITORIAL_EASE } from "@/components/motion-primitives";
 import { formatMxn } from "@/lib/format";
 import type { Plan } from "@/lib/types";
 
@@ -65,7 +67,14 @@ export function SubscriptionModal({
     setConfirmation(null);
   }, [plan?.slug]);
 
-  if (!plan) return null;
+  useEffect(() => {
+    if (!plan) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [plan, onClose]);
 
   async function handleCreateCheckout(e: React.FormEvent) {
     e.preventDefault();
@@ -149,246 +158,309 @@ export function SubscriptionModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="bg-gradient-to-r from-[#0B1F3A] to-[#153562] px-6 py-5 text-white">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="absolute right-4 top-4 rounded-lg p-1.5 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+    <AnimatePresence>
+      {plan && (
+        <motion.div
+          key="subscription-modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06101E]/65 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-plan-title"
+        >
+          <motion.div
+            key="subscription-modal-card"
+            initial={{ opacity: 0, y: 18, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 14, scale: 0.97 }}
+            transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
+            className="relative w-full max-w-lg overflow-hidden rounded-[28px] border border-[#09172A]/[0.1] bg-[#FAF8F3] shadow-[0_32px_80px_-20px_rgba(6,16,30,0.45)]"
           >
-            <X className="h-5 w-5" />
-          </button>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#D4A039]/20 px-3 py-1 text-xs font-semibold text-[#F6D587]">
-            <Sparkles className="h-3.5 w-3.5" />
-            {plan.isPremium
-              ? "Plan con Upgrade Premium"
-              : "Suscripción Mensual Automática"}
-          </div>
-          <h3 className="mt-2 text-xl font-bold">{plan.name}</h3>
-          <p className="mt-1 text-sm text-slate-200">
-            {formatMxn(plan.amountMxn)} MXN/mes · {plan.ticketsPerMonth}{" "}
-            {plan.ticketsPerMonth === 1 ? "folio automático" : "folios automáticos"} cada mes
-          </p>
-        </div>
-
-        <div className="p-6">
-          {!checkout && !confirmation && (
-            <form onSubmit={handleCreateCheckout} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Nombre completo
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Ej. Moisés Levy"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#0B1F3A] focus:ring-2 focus:ring-[#0B1F3A]/15"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    Correo electrónico
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nombre@correo.com"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#0B1F3A] focus:ring-2 focus:ring-[#0B1F3A]/15"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    WhatsApp (10 dígitos)
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="55 1234 5678"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#0B1F3A] focus:ring-2 focus:ring-[#0B1F3A]/15"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Código de referido (opcional · +1 folio extra para ambos)
-                </label>
-                <div className="relative mt-1.5">
-                  <Gift className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#C6922B]" />
-                  <input
-                    type="text"
-                    value={referralCode}
-                    onChange={(e) =>
-                      setReferralCode(e.target.value.toUpperCase())
-                    }
-                    placeholder="Ej. DAVID27"
-                    className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3.5 font-mono-code text-sm uppercase text-slate-900 outline-none transition focus:border-[#0B1F3A] focus:ring-2 focus:ring-[#0B1F3A]/15"
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
-                  {error}
-                </div>
-              )}
-
-              <div className="rounded-xl bg-slate-50 p-3.5 text-xs text-slate-600">
-                <div className="flex items-start gap-2">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <span>
-                    Cobro seguro en MXN vía <strong>Mercado Pago México</strong>{" "}
-                    (crédito, débito o saldo MP). Puedes pausar o cancelar tu
-                    suscripción cuando desees.
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#14335C] disabled:opacity-60"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Generando suscripción en Mercado Pago...
-                  </>
-                ) : (
-                  <>
-                    <CreditCard className="h-4 w-4" />
-                    Continuar a Mercado Pago ({formatMxn(plan.amountMxn)}/mes)
-                  </>
-                )}
-              </button>
-            </form>
-          )}
-
-          {checkout && !confirmation && (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <div className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                  Modo Sandbox de Mercado Pago Activo
-                </div>
-                <p className="mt-1 text-sm text-amber-900">
-                  No se detectó <code>MERCADOPAGO_ACCESS_TOKEN</code> en{" "}
-                  <code>.env</code>. Se creó tu pre-aprobación local{" "}
-                  <span className="font-mono-code font-semibold">
-                    {checkout.mpPreapprovalId}
-                  </span>{" "}
-                  para que pruebes el flujo completo de webhook y emisión
-                  automática de folios.
-                </p>
-                {checkout.referralApplied && (
-                  <p className="mt-2 text-xs font-semibold text-emerald-800">
-                    Código de referido aplicado ({checkout.referralApplied}): al
-                    aprobarse el pago recibirás +1 folio extra.
-                  </p>
-                )}
-              </div>
-
-              {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
-                  {error}
-                </div>
-              )}
-
+            <div className="relative border-b border-white/[0.08] bg-[#09172A] px-7 py-6 text-[#FAF8F3]">
               <button
                 type="button"
-                onClick={handleSimulateApprovedPayment}
-                disabled={simulating}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+                onClick={onClose}
+                aria-label="Cerrar"
+                className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/10 hover:text-white"
               >
-                {simulating ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Procesando webhook y emitiendo folios...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" />
-                    Confirmar pago aprobado en Sandbox
-                  </>
-                )}
+                <X className="h-4 w-4" />
               </button>
-            </div>
-          )}
-
-          {confirmation && checkout && (
-            <div className="space-y-5">
-              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
-                <div>
-                  <h4 className="text-sm font-bold text-emerald-950">
-                    ¡Mazal Tov! Tu suscripción quedó activa
-                  </h4>
-                  <p className="mt-1 text-xs leading-relaxed text-emerald-800">
-                    El webhook idempotente de Mercado Pago aprobó tu aportación,
-                    generó tus folios del mes y registró tu confirmación por
-                    Kapso WhatsApp y Resend.
-                  </p>
-                </div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#D8B76A]">
+                <Sparkles className="h-3.5 w-3.5" />
+                {plan.isPremium
+                  ? "Membresía con Upgrade Premium"
+                  : "Suscripción Mensual Automática"}
               </div>
+              <h3
+                id="modal-plan-title"
+                className="font-serif-editorial mt-2 text-2xl font-medium tracking-tight text-white"
+              >
+                {plan.name}
+              </h3>
+              <p className="mt-1 text-sm text-slate-300">
+                {formatMxn(plan.amountMxn)} MXN / mes · {plan.ticketsPerMonth}{" "}
+                {plan.ticketsPerMonth === 1
+                  ? "folio automático"
+                  : "folios automáticos"}{" "}
+                cada mes
+              </p>
+            </div>
 
-              <div>
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-                  <Ticket className="h-3.5 w-3.5 text-[#C6922B]" />
-                  Tus folios emitidos ({confirmation.foliosIssued.length})
-                </div>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {confirmation.foliosIssued.map((folio) => (
-                    <span
-                      key={folio}
-                      className="font-mono-code rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-sm font-bold text-[#F5D380]"
+            <div className="bg-white p-7">
+              <AnimatePresence mode="wait">
+                {!checkout && !confirmation && (
+                  <motion.form
+                    key="checkout-form"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
+                    onSubmit={handleCreateCheckout}
+                    className="space-y-4"
+                  >
+                    <div>
+                      <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#5C6675]">
+                        Nombre completo
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Ej. Moisés Levy"
+                        className="mt-1.5 w-full rounded-xl border border-[#09172A]/[0.12] bg-[#FAF8F3]/60 px-3.5 py-2.5 text-sm text-[#09172A] outline-none transition placeholder:text-[#96A0AD] focus:border-[#09172A] focus:bg-white"
+                      />
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#5C6675]">
+                          Correo electrónico
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="nombre@correo.com"
+                          className="mt-1.5 w-full rounded-xl border border-[#09172A]/[0.12] bg-[#FAF8F3]/60 px-3.5 py-2.5 text-sm text-[#09172A] outline-none transition placeholder:text-[#96A0AD] focus:border-[#09172A] focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#5C6675]">
+                          WhatsApp (10 dígitos)
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="55 1234 5678"
+                          className="mt-1.5 w-full rounded-xl border border-[#09172A]/[0.12] bg-[#FAF8F3]/60 px-3.5 py-2.5 text-sm text-[#09172A] outline-none transition placeholder:text-[#96A0AD] focus:border-[#09172A] focus:bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#5C6675]">
+                        Código de referido (opcional · +1 folio extra)
+                      </label>
+                      <div className="relative mt-1.5">
+                        <Gift className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#9A7426]" />
+                        <input
+                          type="text"
+                          value={referralCode}
+                          onChange={(e) =>
+                            setReferralCode(e.target.value.toUpperCase())
+                          }
+                          placeholder="Ej. DAVID27"
+                          className="font-mono-code w-full rounded-xl border border-[#09172A]/[0.12] bg-[#FAF8F3]/60 py-2.5 pl-10 pr-3.5 text-sm uppercase text-[#09172A] outline-none transition placeholder:text-[#96A0AD] focus:border-[#09172A] focus:bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    {error && (
+                      <div className="rounded-xl border border-red-200/80 bg-red-50/80 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                        {error}
+                      </div>
+                    )}
+
+                    <div className="rounded-2xl border border-[#09172A]/[0.07] bg-[#F8F6F1] p-3.5 text-xs leading-relaxed text-[#4D596A]">
+                      <div className="flex items-start gap-2.5">
+                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                        <span>
+                          Cobro seguro en MXN vía{" "}
+                          <strong className="font-semibold text-[#09172A]">
+                            Mercado Pago México
+                          </strong>{" "}
+                          (crédito, débito o saldo MP). Puedes pausar o cancelar
+                          cuando desees.
+                        </span>
+                      </div>
+                    </div>
+
+                    <motion.button
+                      type="submit"
+                      disabled={submitting}
+                      whileHover={{ y: -1 }}
+                      whileTap={{ scale: 0.985 }}
+                      className="flex w-full items-center justify-center gap-2 rounded-full bg-[#09172A] px-5 py-3.5 text-sm font-medium text-[#FAF8F3] transition hover:bg-[#132946] disabled:opacity-60"
                     >
-                      {folio}
-                    </span>
-                  ))}
-                </div>
-                {confirmation.referralBonuses.length > 0 && (
-                  <p className="mt-2 text-xs text-emerald-700">
-                    Bono de referido acreditado también a{" "}
-                    <strong>{confirmation.referralBonuses[0].memberName}</strong>{" "}
-                    ({confirmation.referralBonuses[0].folio}).
-                  </p>
+                      {submitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Generando suscripción en Mercado Pago...
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard className="h-4 w-4 text-[#D8B76A]" />
+                          Continuar a Mercado Pago ({formatMxn(plan.amountMxn)}
+                          /mes)
+                        </>
+                      )}
+                    </motion.button>
+                  </motion.form>
                 )}
-              </div>
 
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Link
-                  href="/mi-cuenta"
-                  onClick={onClose}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#14335C]"
-                >
-                  Ir a mi Portal de Socio
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  Cerrar
-                </button>
-              </div>
+                {checkout && !confirmation && (
+                  <motion.div
+                    key="checkout-sandbox"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.22, ease: EDITORIAL_EASE }}
+                    className="space-y-5"
+                  >
+                    <div className="rounded-2xl border border-[#C49B45]/30 bg-[#FBF6EA] p-4">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8E6C23]">
+                        Modo Sandbox de Mercado Pago Activo
+                      </div>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#3E3219]">
+                        No se detectó <code>MERCADOPAGO_ACCESS_TOKEN</code> en{" "}
+                        <code>.env</code>. Se creó tu pre-aprobación local{" "}
+                        <span className="font-mono-code font-semibold text-[#09172A]">
+                          {checkout.mpPreapprovalId}
+                        </span>{" "}
+                        para probar el flujo completo de webhook y emisión
+                        automática de folios.
+                      </p>
+                      {checkout.referralApplied && (
+                        <p className="mt-2 text-xs font-semibold text-emerald-800">
+                          Código de referido aplicado (
+                          {checkout.referralApplied}): al aprobarse el pago
+                          recibirás +1 folio extra.
+                        </p>
+                      )}
+                    </div>
+
+                    {error && (
+                      <div className="rounded-xl border border-red-200/80 bg-red-50/80 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                        {error}
+                      </div>
+                    )}
+
+                    <motion.button
+                      type="button"
+                      whileHover={{ y: -1 }}
+                      whileTap={{ scale: 0.985 }}
+                      onClick={handleSimulateApprovedPayment}
+                      disabled={simulating}
+                      className="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-3.5 text-sm font-medium text-white transition hover:bg-emerald-800 disabled:opacity-60"
+                    >
+                      {simulating ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Procesando webhook y emitiendo folios...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-4 w-4" />
+                          Confirmar pago aprobado en Sandbox
+                        </>
+                      )}
+                    </motion.button>
+                  </motion.div>
+                )}
+
+                {confirmation && checkout && (
+                  <motion.div
+                    key="checkout-confirmed"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+                    className="space-y-5"
+                  >
+                    <div className="flex items-start gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4">
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+                      <div>
+                        <h4 className="font-serif-editorial text-lg font-medium text-emerald-950">
+                          ¡Mazal Tov! Tu suscripción quedó activa
+                        </h4>
+                        <p className="mt-1 text-xs leading-relaxed text-emerald-800">
+                          El webhook idempotente de Mercado Pago aprobó tu
+                          aportación, generó tus folios del mes y registró tu
+                          confirmación por Kapso WhatsApp y Resend.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-[#647080]">
+                        <Ticket className="h-3.5 w-3.5 text-[#9A7426]" />
+                        Tus folios emitidos ({confirmation.foliosIssued.length})
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {confirmation.foliosIssued.map((folio) => (
+                          <span
+                            key={folio}
+                            className="font-mono-code rounded-full border border-[#D8B76A]/35 bg-[#09172A] px-3.5 py-1.5 text-sm font-medium text-[#E2C57C]"
+                          >
+                            {folio}
+                          </span>
+                        ))}
+                      </div>
+                      {confirmation.referralBonuses.length > 0 && (
+                        <p className="mt-2.5 text-xs text-emerald-800">
+                          Bono de referido acreditado también a{" "}
+                          <strong>
+                            {confirmation.referralBonuses[0].memberName}
+                          </strong>{" "}
+                          ({confirmation.referralBonuses[0].folio}).
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
+                      <Link
+                        href="/mi-cuenta"
+                        onClick={onClose}
+                        className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#09172A] px-5 py-3 text-sm font-medium text-[#FAF8F3] transition hover:bg-[#132946]"
+                      >
+                        Ir a mi Portal de Socio
+                        <ArrowRight className="h-4 w-4 text-[#D8B76A]" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-full border border-[#09172A]/[0.12] px-5 py-3 text-sm font-medium text-[#4D596A] transition hover:bg-[#F8F6F1]"
+                      >
+                        Cerrar
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-          )}
-        </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

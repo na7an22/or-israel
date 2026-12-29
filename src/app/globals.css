@@ -1,13 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #fafbfd;
-  --navy-950: #071529;
-  --navy-900: #0b1f3a;
-  --navy-800: #14335c;
-  --gold-500: #d4a039;
-  --gold-600: #b88424;
-  --gold-100: #fdf6e3;
+  --bg-canvas: #f8f6f1;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1ede4;
+  --ink-950: #06101e;
+  --ink-900: #09172a;
+  --ink-800: #132946;
+  --ink-600: #4d596a;
+  --ink-400: #808b9a;
+  --gold-400: #e2c57c;
+  --gold-500: #c49b45;
+  --gold-600: #9a7426;
+  --gold-soft: #f6efe0;
+  --hairline: rgba(9, 23, 42, 0.085);
 }
 
 html {
@@ -16,26 +22,132 @@ html {
 
 body {
   background-color: var(--bg-canvas);
-  color: #0b1f3a;
+  color: var(--ink-900);
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.font-serif-editorial {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+  font-optical-sizing: auto;
 }
 
 .font-mono-code {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* Deep midnight hero canvas with subtle architectural light */
 .bg-or-hero {
   background: radial-gradient(
-      circle at 85% 15%,
-      rgba(212, 160, 57, 0.22) 0%,
-      rgba(212, 160, 57, 0) 45%
+      circle at 82% 18%,
+      rgba(216, 183, 106, 0.14) 0%,
+      rgba(216, 183, 106, 0) 46%
     ),
     radial-gradient(
-      circle at 12% 85%,
-      rgba(37, 99, 235, 0.16) 0%,
-      rgba(11, 31, 58, 0) 48%
+      circle at 12% 88%,
+      rgba(38, 76, 132, 0.24) 0%,
+      rgba(9, 23, 42, 0) 52%
     ),
-    linear-gradient(135deg, #071529 0%, #0b1f3a 52%, #132f57 100%);
+    linear-gradient(155deg, #06101e 0%, #09172a 52%, #0f233e 100%);
+}
+
+/* Subtle luxury text shimmer for the hero accent */
+.text-champagne-shimmer {
+  background: linear-gradient(
+    105deg,
+    #d4b264 0%,
+    #f2dfb0 35%,
+    #cfa852 65%,
+    #f5e6be 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: champagne-drift 10s ease-in-out infinite;
+}
+
+/* Calm ambient hero orb drift */
+.hero-orb-gold {
+  background: radial-gradient(
+    circle,
+    rgba(216, 183, 106, 0.18) 0%,
+    rgba(216, 183, 106, 0) 68%
+  );
+  animation: orb-float 16s ease-in-out infinite;
+}
+
+.hero-orb-navy {
+  background: radial-gradient(
+    circle,
+    rgba(64, 114, 184, 0.2) 0%,
+    rgba(9, 23, 42, 0) 70%
+  );
+  animation: orb-float-reverse 20s ease-in-out infinite;
+}
+
+.animate-shimmer-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.48) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-sweep 2.8s ease-in-out infinite;
+}
+
+@keyframes champagne-drift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes orb-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-18px, 14px, 0) scale(1.06);
+  }
+}
+
+@keyframes orb-float-reverse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(20px, -16px, 0) scale(1.05);
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .text-champagne-shimmer,
+  .hero-orb-gold,
+  .hero-orb-navy,
+  .animate-shimmer-sweep {
+    animation: none;
+  }
 }
