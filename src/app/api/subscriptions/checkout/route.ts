@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { setMemberSessionCookie } from "@/lib/auth";
 import { normalizeMexicanPhone } from "@/lib/format";
 import { createMercadoPagoSubscription } from "@/lib/mercadopago";
 import {
   createOrUpdateMemberWithSubscription,
   getPlanBySlug,
-} from "@/lib/store";
+} from "@/lib/repository";
 
 const checkoutSchema = z.object({
   fullName: z.string().trim().min(2, "Ingresa tu nombre completo"),
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     }
 
     const { fullName, email, phone, planSlug, referralCode } = parsed.data;
-    const plan = getPlanBySlug(planSlug);
+    const plan = await getPlanBySlug(planSlug);
     const phoneE164 = normalizeMexicanPhone(phone);
     const externalReference = `oisrael_${plan.slug}_${Date.now()}`;
 
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     });
 
     const { member, subscription, referrer } =
-      createOrUpdateMemberWithSubscription({
+      await createOrUpdateMemberWithSubscription({
         fullName,
         email,
         phoneE164,
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
         status: "pending",
       });
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         ok: true,
         mode: mpCheckout.mode,
@@ -73,6 +74,9 @@ export async function POST(request: Request) {
       },
       { status: 201 }
     );
+
+    setMemberSessionCookie(response, member.id);
+    return response;
   } catch (error) {
     const message =
       error instanceof Error

@@ -1,6 +1,6 @@
 import { Resend } from "resend";
 import { checkShabbatGuard } from "@/lib/shabbat-guard";
-import { appendMessageLog } from "@/lib/store";
+import { appendMessageLog } from "@/lib/repository";
 import type { MessageLog, MessageTemplate } from "@/lib/types";
 
 export interface SendEmailInput {
@@ -24,7 +24,7 @@ export async function sendTransactionalEmail(
   if (input.respectShabbatGuard) {
     const shabbat = checkShabbatGuard();
     if (shabbat.isShabbatWindow) {
-      const log = appendMessageLog({
+      const log = await appendMessageLog({
         memberId: input.memberId,
         memberName: input.memberName,
         channel: "email",
@@ -45,7 +45,7 @@ export async function sendTransactionalEmail(
     process.env.RESEND_FROM_EMAIL || "Or Israel México <socios@orisrael.mx>";
 
   if (!apiKey) {
-    const log = appendMessageLog({
+    const log = await appendMessageLog({
       memberId: input.memberId,
       memberName: input.memberName,
       channel: "email",
@@ -70,7 +70,7 @@ export async function sendTransactionalEmail(
     });
 
     if (result.error) {
-      const log = appendMessageLog({
+      const log = await appendMessageLog({
         memberId: input.memberId,
         memberName: input.memberName,
         channel: "email",
@@ -85,7 +85,7 @@ export async function sendTransactionalEmail(
       return { mode: "live", log, error: result.error.message };
     }
 
-    const log = appendMessageLog({
+    const log = await appendMessageLog({
       memberId: input.memberId,
       memberName: input.memberName,
       channel: "email",
@@ -100,7 +100,7 @@ export async function sendTransactionalEmail(
     return { mode: "live", log };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error desconocido en Resend";
-    const log = appendMessageLog({
+    const log = await appendMessageLog({
       memberId: input.memberId,
       memberName: input.memberName,
       channel: "email",

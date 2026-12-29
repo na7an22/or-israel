@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { formatDateEs, formatMxn, getAppBaseUrl } from "@/lib/format";
 import { checkShabbatGuard } from "@/lib/shabbat-guard";
-import { appendMessageLog } from "@/lib/store";
+import { appendMessageLog } from "@/lib/repository";
 import type { MessageLog, MessageTemplate } from "@/lib/types";
 
 export interface KapsoTemplatePayload {
@@ -121,7 +121,7 @@ export async function sendKapsoWhatsApp(
   if (payload.respectShabbatGuard) {
     const shabbat = checkShabbatGuard();
     if (shabbat.isShabbatWindow) {
-      const log = appendMessageLog({
+      const log = await appendMessageLog({
         memberId: payload.memberId,
         memberName: payload.memberName,
         channel: "whatsapp",
@@ -147,7 +147,7 @@ export async function sendKapsoWhatsApp(
   ).replace(/\/+$/, "");
 
   if (!apiKey || !phoneNumberId) {
-    const log = appendMessageLog({
+    const log = await appendMessageLog({
       memberId: payload.memberId,
       memberName: payload.memberName,
       channel: "whatsapp",
@@ -192,7 +192,7 @@ export async function sendKapsoWhatsApp(
         const data = (await wfResponse.json().catch(() => ({}))) as {
           id?: string;
         };
-        const log = appendMessageLog({
+        const log = await appendMessageLog({
           memberId: payload.memberId,
           memberName: payload.memberName,
           channel: "whatsapp",
@@ -232,7 +232,7 @@ export async function sendKapsoWhatsApp(
 
     if (!response.ok) {
       const errText = await response.text().catch(() => response.statusText);
-      const log = appendMessageLog({
+      const log = await appendMessageLog({
         memberId: payload.memberId,
         memberName: payload.memberName,
         channel: "whatsapp",
@@ -251,7 +251,7 @@ export async function sendKapsoWhatsApp(
       messages?: Array<{ id?: string }>;
     };
 
-    const log = appendMessageLog({
+    const log = await appendMessageLog({
       memberId: payload.memberId,
       memberName: payload.memberName,
       channel: "whatsapp",
@@ -267,7 +267,7 @@ export async function sendKapsoWhatsApp(
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Error de red con Kapso";
-    const log = appendMessageLog({
+    const log = await appendMessageLog({
       memberId: payload.memberId,
       memberName: payload.memberName,
       channel: "whatsapp",

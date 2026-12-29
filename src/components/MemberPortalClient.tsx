@@ -12,10 +12,12 @@ import {
   Gift,
   History,
   Loader2,
+  LogOut,
   Mail,
   MessageCircle,
   QrCode,
   RefreshCw,
+  Search,
   Share2,
   ShieldCheck,
   Sparkles,
@@ -51,7 +53,9 @@ interface DemoMemberOption {
 }
 
 interface MemberPortalPayload {
-  member: Member;
+  authenticated: boolean;
+  mode: "live" | "sandbox";
+  member: Member | null;
   subscription: Subscription | null;
   plan: Plan | null;
   activeRaffle: Raffle;
@@ -103,10 +107,15 @@ function statusLabel(status: string) {
 
 export function MemberPortalClient({
   initialMemberId,
+  initialSandboxPreapproval,
 }: {
   initialMemberId?: string;
+  initialSandboxPreapproval?: string;
 }) {
   const [selectedId, setSelectedId] = useState(initialMemberId || "");
+  const [lookupInput, setLookupInput] = useState("");
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
   const [data, setData] = useState<MemberPortalPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingPrefs, setSavingPrefs] = useState(false);
@@ -114,26 +123,92 @@ export function MemberPortalClient({
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const fetchMemberData = useCallback(async (id?: string) => {
-    setLoading(true);
-    try {
-      const qs = id ? `?memberId=${encodeURIComponent(id)}` : "";
-      const res = await fetch(`/api/member${qs}`, { cache: "no-store" });
-      if (res.ok) {
-        const json = await res.json();
-        setData(json);
-        setSelectedId(json.member.id);
+  const fetchMemberData = useCallback(
+    async (opts?: { memberId?: string; sandboxPreapproval?: string }) => {
+      setLoading(true);
+      setLookupError(null);
+      try {
+        const search = new URLSearchParams();
+        if (opts?.memberId) search.set("memberId", opts.memberId);
+        if (opts?.sandboxPreapproval) {
+          search.set("sandbox_preapproval", opts.sandboxPreapproval);
+        }
+        const qs = search.toString() ? `?${search.toString()}` : "";
+        const res = await fetch(`/api/member${qs}`, { cache: "no-store" });
+        if (res.ok) {
+          const json: MemberPortalPayload = await res.json();
+          setData(json);
+          setSelectedId(json.member?.id ?? "");
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramId = params.get("memberId") || initialMemberId || "";
-    fetchMemberData(paramId || undefined);
-  }, [fetchMemberData, initialMemberId]);
+    const paramPreapproval =
+      params.get("sandbox_preapproval") || initialSandboxPreapproval || "";
+    fetchMemberData({
+      memberId: paramId || undefined,
+      sandboxPreapproval: paramPreapproval || undefined,
+    });
+  }, [fetchMemberData, initialMemberId, initialSandboxPreapproval]);
+
+  async function handleMemberLookup(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = lookupInput.trim();
+    if (!cleaned) return;
+    setLookingUp(true);
+    setLookupError(null);
+    try {
+      const res = await fetch("/api/member/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: cleaned }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLookupError(
+          json.error ||
+            "No encontramos una cuenta con ese correo, teléfono o código."
+        );
+        return;
+      }
+      setData(json);
+      setSelectedId(json.member?.id ?? "");
+      setLookupInput("");
+      showToast(`Sesión abierta para ${json.member.fullName}.`);
+    } catch {
+      setLookupError("Error consultando tu cuenta. Intenta de nuevo.");
+    } finally {
+      setLookingUp(false);
+    }
+  }
+
+  async function handleMemberLogout() {
+    await fetch("/api/member/logout", { method: "POST" });
+    setSelectedId("");
+    setLookupError(null);
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            authenticated: false,
+            member: null,
+            subscription: null,
+            plan: null,
+            currentTickets: [],
+            historicalTickets: [],
+            payments: [],
+            referrals: [],
+          }
+        : null
+    );
+  }
 
   function showToast(msg: string) {
     setToast(msg);
@@ -144,7 +219,7 @@ export function MemberPortalClient({
     field: "notifyWhatsapp" | "notifyEmail",
     nextVal: boolean
   ) {
-    if (!data) return;
+    if (!data?.member) return;
     setSavingPrefs(true);
     try {
       const res = await fetch("/api/member/preferences", {
@@ -159,6 +234,9 @@ export function MemberPortalClient({
         const json = await res.json();
         setData((prev) => (prev ? { ...prev, member: json.member } : prev));
         showToast("Preferencias de notificación actualizadas.");
+      } else {
+        const err = await res.json().catch(() => ({}));
+        showToast(err.error || "No se pudieron guardar tus preferencias.");
       }
     } finally {
       setSavingPrefs(false);
@@ -166,7 +244,7 @@ export function MemberPortalClient({
   }
 
   async function handleSimulateRecoveryPayment() {
-    if (!data?.subscription || !data.plan) return;
+    if (!data?.subscription || !data.plan || !data.member) return;
     setRecovering(true);
     try {
       const res = await fetch("/api/webhooks/mercadopago", {
@@ -186,7 +264,7 @@ export function MemberPortalClient({
         showToast(
           `Pago regularizado. Folios emitidos: ${(result.foliosIssued || []).join(", ")}`
         );
-        await fetchMemberData(data.member.id);
+        await fetchMemberData({ memberId: data.member.id });
       }
     } finally {
       setRecovering(false);
@@ -211,6 +289,106 @@ export function MemberPortalClient({
 
   if (!data) return null;
 
+  if (!data.authenticated || !data.member) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 sm:px-6">
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A]/5 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#0B1F3A]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#C6922B]" />
+            Portal del Socio · Or Israel México
+          </span>
+          <h1 className="mt-3 text-2xl font-extrabold text-[#0B1F3A]">
+            Consulta tu Cuenta y Folios
+          </h1>
+          <p className="mt-2 text-xs leading-relaxed text-slate-600">
+            Ingresa el <strong>correo electrónico</strong>,{" "}
+            <strong>teléfono WhatsApp (10 dígitos)</strong> o{" "}
+            <strong>código de socio</strong> con el que te registraste para ver
+            tus folios de {data.activeRaffle.monthLabel}, tu historial de
+            aportaciones y tu enlace de referidos.
+          </p>
+
+          <form onSubmit={handleMemberLookup} className="mt-6 space-y-4">
+            <div>
+              <label
+                htmlFor="member-lookup-input"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Correo, WhatsApp o código de socio
+              </label>
+              <div className="relative mt-1.5">
+                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  id="member-lookup-input"
+                  type="text"
+                  required
+                  value={lookupInput}
+                  onChange={(e) => setLookupInput(e.target.value)}
+                  placeholder="Ej. nombre@correo.com, 55 1234 5678 o DAVID27"
+                  className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3.5 text-sm text-slate-900 outline-none transition focus:border-[#0B1F3A] focus:ring-2 focus:ring-[#0B1F3A]/15"
+                />
+              </div>
+            </div>
+
+            {lookupError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                {lookupError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={lookingUp || !lookupInput.trim()}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#14335C] disabled:opacity-60"
+            >
+              {lookingUp ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Consultando tu cuenta...
+                </>
+              ) : (
+                <>
+                  <UserCheck className="h-4 w-4 text-[#F2C96B]" />
+                  Ver mis folios y suscripción
+                </>
+              )}
+            </button>
+          </form>
+
+          {data.mode === "sandbox" && data.demoMembers.length > 0 && (
+            <div className="mt-6 border-t border-slate-100 pt-5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Acceso rápido Modo Sandbox
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {data.demoMembers.slice(0, 3).map((dm) => (
+                  <button
+                    key={dm.id}
+                    type="button"
+                    onClick={() => fetchMemberData({ memberId: dm.id })}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] transition hover:bg-slate-100"
+                  >
+                    {dm.fullName} ({statusLabel(dm.status)})
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+            ¿Aún no eres socio del Club Or Israel?{" "}
+            <Link
+              href="/#planes"
+              className="font-bold text-[#0B1F3A] underline decoration-[#C6922B]"
+            >
+              Elige tu plan mensual aquí
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const {
     member,
     subscription,
@@ -223,6 +401,7 @@ export function MemberPortalClient({
     referralUrl,
     shabbatGuard,
     demoMembers,
+    mode,
   } = data;
 
   const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(
@@ -231,37 +410,71 @@ export function MemberPortalClient({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      {/* Banner selector de socio demo */}
-      <div className="mb-6 flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
-        <div className="flex items-center gap-2.5 text-xs text-slate-600">
-          <UserCheck className="h-4 w-4 text-[#C6922B]" />
-          <span>
-            <strong>Portal del Socio:</strong> cambia de perfil demo para probar
-            un socio activo, Premium o con pago rechazado.
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <select
-            aria-label="Seleccionar socio demo"
-            value={selectedId}
-            onChange={(e) => fetchMemberData(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] outline-none focus:border-[#0B1F3A]"
+      {/* Barra superior: consulta segura de cuenta + selector solo en modo sandbox */}
+      <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+          <form
+            onSubmit={handleMemberLookup}
+            className="flex flex-1 flex-wrap items-center gap-2"
           >
-            {demoMembers.map((dm) => (
-              <option key={dm.id} value={dm.id}>
-                {dm.fullName} · {dm.planName} ({statusLabel(dm.status)})
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => fetchMemberData(member.id)}
-            aria-label="Actualizar datos"
-            className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
+            <div className="relative min-w-[230px] flex-1">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={lookupInput}
+                onChange={(e) => setLookupInput(e.target.value)}
+                placeholder="Consultar otra cuenta por correo, WhatsApp o código..."
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 outline-none focus:border-[#0B1F3A] focus:bg-white"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={lookingUp || !lookupInput.trim()}
+              className="rounded-xl bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#14335C] disabled:opacity-50"
+            >
+              {lookingUp ? "Buscando..." : "Consultar"}
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === "sandbox" && demoMembers.length > 0 && (
+              <select
+                aria-label="Seleccionar socio demo"
+                value={selectedId}
+                onChange={(e) => fetchMemberData({ memberId: e.target.value })}
+                className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] outline-none focus:border-[#0B1F3A]"
+              >
+                {demoMembers.map((dm) => (
+                  <option key={dm.id} value={dm.id}>
+                    Demo: {dm.fullName} · {dm.planName} ({statusLabel(dm.status)})
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={() => fetchMemberData({ memberId: mode === "sandbox" ? member.id : undefined })}
+              aria-label="Actualizar datos"
+              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+            <button
+              type="button"
+              onClick={handleMemberLogout}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Salir
+            </button>
+          </div>
         </div>
+
+        {lookupError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            {lookupError}
+          </div>
+        )}
       </div>
 
       {toast && (

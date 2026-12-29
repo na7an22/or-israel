@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAdminAuth } from "@/lib/auth";
 import {
   buildMonthlyFoliosEmail,
   buildPaymentFailedEmail,
   buildRaffleResultsEmail,
 } from "@/lib/email-templates";
 import { sendKapsoWhatsApp } from "@/lib/kapso";
+import { getReminderTargets } from "@/lib/repository";
 import { sendTransactionalEmail } from "@/lib/resend";
-import { getActiveRaffle, getPlanBySlug, getStore } from "@/lib/store";
 
 const remindersSchema = z.object({
   template: z.enum([
@@ -29,6 +30,9 @@ const remindersSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const authError = await requireAdminAuth();
+  if (authError) return authError;
+
   try {
     const body = await request.json();
     const parsed = remindersSchema.safeParse(body);
@@ -44,30 +48,16 @@ export async function POST(request: Request) {
     }
 
     const { template, audience, channels, respectShabbatGuard } = parsed.data;
-    const store = getStore();
-    const activeRaffle = getActiveRaffle();
-
-    const targetMembers = store.members.filter((m) => {
-      const sub = store.subscriptions.find((s) => s.memberId === m.id);
-      if (audience === "past_due") return sub?.status === "past_due";
-      if (audience === "all_active") return sub?.status === "authorized";
-      return true;
-    });
+    const { activeRaffle, targets } = await getReminderTargets(audience);
 
     const summary = {
-      targetedMembers: targetMembers.length,
+      targetedMembers: targets.length,
       whatsappSent: 0,
       emailSent: 0,
       queuedShabbat: 0,
     };
 
-    for (const member of targetMembers) {
-      const sub = store.subscriptions.find((s) => s.memberId === member.id);
-      const plan = sub ? getPlanBySlug(sub.planSlug) : store.plans[0];
-      const memberFolios = store.tickets
-        .filter((t) => t.memberId === member.id && t.raffleId === activeRaffle.id)
-        .map((t) => t.folioCode);
-
+    for (const { member, plan, memberFolios } of targets) {
       if (channels.whatsapp && member.notifyWhatsapp) {
         const wa = await sendKapsoWhatsApp({
           memberId: member.id,
@@ -122,7 +112,8 @@ export async function POST(request: Request) {
             monthLabel: activeRaffle.monthLabel,
             raffleTitle: activeRaffle.title,
             closesAt: activeRaffle.closesAt,
-            folios: memberFolios.length > 0 ? memberFolios : ["Pendiente de cobro"],
+            folios:
+              memberFolios.length > 0 ? memberFolios : ["Pendiente de cobro"],
             isPremium: plan.isPremium,
           });
         }

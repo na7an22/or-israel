@@ -8,8 +8,10 @@ import {
   Crown,
   Dices,
   DollarSign,
+  KeyRound,
   Loader2,
   Lock,
+  LogOut,
   Mail,
   MessageCircle,
   Plus,
@@ -114,9 +116,25 @@ interface DrawResultState {
   }>;
 }
 
-export function AdminDashboardClient() {
+interface AdminAuthState {
+  authRequired: boolean;
+  authenticated: boolean;
+  mode: "protected" | "demo_open";
+}
+
+export function AdminDashboardClient({
+  initialAuth,
+}: {
+  initialAuth: AdminAuthState;
+}) {
+  const [auth, setAuth] = useState<AdminAuthState>(initialAuth);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const [data, setData] = useState<AdminOverviewData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialAuth.authenticated);
   const [tab, setTab] = useState<AdminTab>("sorteo");
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState<string | null>(null);
@@ -163,8 +181,21 @@ export function AdminDashboardClient() {
     setLoading(true);
     try {
       const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      if (res.status === 401) {
+        setAuth({
+          authRequired: true,
+          authenticated: false,
+          mode: "protected",
+        });
+        setData(null);
+        return;
+      }
       if (res.ok) {
-        setData(await res.json());
+        const json = await res.json();
+        setData(json);
+        if (json.adminAuth) {
+          setAuth(json.adminAuth);
+        }
       }
     } finally {
       setLoading(false);
@@ -172,8 +203,53 @@ export function AdminDashboardClient() {
   }, []);
 
   useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
+    if (auth.authenticated) {
+      loadOverview();
+    }
+  }, [auth.authenticated, loadOverview]);
+
+  async function handleAdminLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError(null);
+    setLoggingIn(true);
+    try {
+      const res = await fetch("/api/admin/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: passwordInput }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoginError(json.error || "Contraseña incorrecta.");
+        return;
+      }
+      setPasswordInput("");
+      setAuth({
+        authRequired: Boolean(json.authRequired),
+        authenticated: true,
+        mode: json.mode === "protected" ? "protected" : "demo_open",
+      });
+    } catch {
+      setLoginError("No pudimos validar tu acceso. Intenta nuevamente.");
+    } finally {
+      setLoggingIn(false);
+    }
+  }
+
+  async function handleAdminLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/admin/auth/logout", { method: "POST" });
+      setData(null);
+      setDrawResult(null);
+      setAuth((prev) => ({
+        ...prev,
+        authenticated: !prev.authRequired,
+      }));
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   function showToast(msg: string) {
     setToast(msg);
@@ -299,6 +375,76 @@ export function AdminDashboardClient() {
     }
   }
 
+  if (auth.authRequired && !auth.authenticated) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-20 sm:px-6">
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A]/5 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#0B1F3A]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#C6922B]" />
+            Acceso Privado · Comité Or Israel
+          </div>
+          <h1 className="mt-3 text-2xl font-extrabold text-[#0B1F3A]">
+            Panel de Administración
+          </h1>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+            Ingresa la contraseña de administrador configurada para gestionar
+            rifas mensuales, consultar el padrón de socios y ejecutar sorteos
+            auditables SHA-256.
+          </p>
+
+          <form onSubmit={handleAdminLogin} className="mt-6 space-y-4">
+            <div>
+              <label
+                htmlFor="admin-password"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Contraseña de administrador
+              </label>
+              <div className="relative mt-1.5">
+                <KeyRound className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  id="admin-password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full rounded-xl border border-slate-300 py-2.5 pl-9 pr-3.5 text-sm text-slate-900 outline-none transition focus:border-[#0B1F3A] focus:ring-2 focus:ring-[#0B1F3A]/15"
+                />
+              </div>
+            </div>
+
+            {loginError && (
+              <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {loginError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loggingIn || !passwordInput}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#14335C] disabled:opacity-60"
+            >
+              {loggingIn ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Verificando acceso...
+                </>
+              ) : (
+                <>
+                  <Lock className="h-4 w-4 text-[#F2C96B]" />
+                  Ingresar al Panel
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   if (loading && !data) {
     return (
       <div className="mx-auto flex max-w-7xl items-center justify-center px-4 py-24 text-slate-600">
@@ -354,15 +500,42 @@ export function AdminDashboardClient() {
             Panel de Administración y Sorteos
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={loadOverview}
-          className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          Actualizar métricas
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={loadOverview}
+            className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Actualizar métricas
+          </button>
+          {auth.authRequired && (
+            <button
+              type="button"
+              onClick={handleAdminLogout}
+              disabled={loggingOut}
+              className="inline-flex w-fit items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Cerrar sesión
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Aviso de modo demo sin ADMIN_PASSWORD */}
+      {!auth.authRequired && (
+        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <div>
+            <strong>Modo Demo / Preview sin contraseña:</strong>{" "}
+            <code>ADMIN_PASSWORD</code> no está configurada en el entorno.
+            Antes de pasar a producción, define <code>ADMIN_PASSWORD</code> y{" "}
+            <code>ADMIN_SESSION_SECRET</code> en Vercel para proteger{" "}
+            <code>/admin</code> y <code>/api/admin/*</code>.
+          </div>
+        </div>
+      )}
 
       {/* Estado de integraciones */}
       <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs">

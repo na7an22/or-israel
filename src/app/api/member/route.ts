@@ -1,88 +1,142 @@
 import { NextResponse } from "next/server";
-import { getAppBaseUrl } from "@/lib/format";
-import { checkShabbatGuard } from "@/lib/shabbat-guard";
 import {
+  getMemberSessionFromCookies,
+  setMemberSessionCookie,
+} from "@/lib/auth";
+import { getAppBaseUrl } from "@/lib/format";
+import {
+  findMemberByPreapprovalId,
   findMemberByQuery,
   getActiveRaffle,
-  getPlanBySlug,
-  getStore,
-} from "@/lib/store";
+  getMemberPortalData,
+  listDemoMemberOptions,
+  listSponsors,
+} from "@/lib/repository";
+import { checkShabbatGuard } from "@/lib/shabbat-guard";
+import { getStore } from "@/lib/store";
+import { isSupabaseConfigured } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const store = getStore();
-  const url = new URL(request.url);
-  const memberId = url.searchParams.get("memberId");
-  const email = url.searchParams.get("email");
-  const sandboxPreapproval = url.searchParams.get("sandbox_preapproval");
+  try {
+    const liveMode = isSupabaseConfigured();
+    const url = new URL(request.url);
+    const memberIdParam = url.searchParams.get("memberId")?.trim() || "";
+    const emailParam = url.searchParams.get("email")?.trim() || "";
+    const queryParam = url.searchParams.get("q")?.trim() || "";
+    const sandboxPreapproval =
+      url.searchParams.get("sandbox_preapproval")?.trim() || "";
 
-  let member =
-    (memberId ? findMemberByQuery(memberId) : undefined) ||
-    (email ? findMemberByQuery(email) : undefined);
+    const session = await getMemberSessionFromCookies();
+    let targetMemberId: string | null = session?.memberId ?? null;
+    let shouldSetCookie = false;
 
-  if (!member && sandboxPreapproval) {
-    const sub = store.subscriptions.find(
-      (s) => s.mpPreapprovalId === sandboxPreapproval
-    );
-    if (sub) {
-      member = store.members.find((m) => m.id === sub.memberId);
+    if (sandboxPreapproval) {
+      const byPreapproval = await findMemberByPreapprovalId(sandboxPreapproval);
+      if (byPreapproval) {
+        targetMemberId = byPreapproval.id;
+        shouldSetCookie = true;
+      }
     }
-  }
 
-  if (!member) {
-    member = store.members[0];
-  }
+    if (!liveMode) {
+      // En modo sandbox permitimos cambiar rápidamente entre perfiles demo o buscar por query
+      const explicitQuery = memberIdParam || emailParam || queryParam;
+      if (explicitQuery) {
+        const matched = await findMemberByQuery(explicitQuery);
+        if (matched) {
+          targetMemberId = matched.id;
+          shouldSetCookie = true;
+        }
+      }
+      if (!targetMemberId) {
+        const firstDemo = getStore().members[0];
+        if (firstDemo) {
+          targetMemberId = firstDemo.id;
+          shouldSetCookie = true;
+        }
+      }
+    } else if (!targetMemberId && (emailParam || queryParam)) {
+      // En modo producción solo resolvemos un lookup explícito (correo/teléfono/código), nunca memberId arbitrario ni lista de socios
+      const matched = await findMemberByQuery(emailParam || queryParam);
+      if (matched) {
+        targetMemberId = matched.id;
+        shouldSetCookie = true;
+      }
+    }
 
-  const activeRaffle = getActiveRaffle();
-  const subscription =
-    store.subscriptions.find((s) => s.memberId === member.id) ?? null;
-  const plan = subscription ? getPlanBySlug(subscription.planSlug) : null;
+    const demoMembers = await listDemoMemberOptions();
 
-  const memberTickets = store.tickets.filter((t) => t.memberId === member.id);
-  const currentTickets = memberTickets.filter(
-    (t) => t.raffleId === activeRaffle.id
-  );
-  const historicalTickets = memberTickets
-    .filter((t) => t.raffleId !== activeRaffle.id)
-    .map((t) => {
-      const raffle = store.raffles.find((r) => r.id === t.raffleId);
-      return {
-        ...t,
-        raffleTitle: raffle?.title ?? t.cycleYm,
-        monthLabel: raffle?.monthLabel ?? t.cycleYm,
-        won: raffle?.winnerTicketId === t.id,
-      };
+    if (!targetMemberId) {
+      const [activeRaffle, sponsors] = await Promise.all([
+        getActiveRaffle(),
+        listSponsors(),
+      ]);
+      return NextResponse.json({
+        ok: true,
+        authenticated: false,
+        mode: liveMode ? "live" : "sandbox",
+        member: null,
+        subscription: null,
+        plan: null,
+        activeRaffle,
+        currentTickets: [],
+        historicalTickets: [],
+        payments: [],
+        referrals: [],
+        referralUrl: getAppBaseUrl(),
+        sponsors,
+        shabbatGuard: checkShabbatGuard(),
+        demoMembers,
+      });
+    }
+
+    const portal = await getMemberPortalData(targetMemberId);
+    if (!portal) {
+      const [activeRaffle, sponsors] = await Promise.all([
+        getActiveRaffle(),
+        listSponsors(),
+      ]);
+      return NextResponse.json({
+        ok: true,
+        authenticated: false,
+        mode: liveMode ? "live" : "sandbox",
+        member: null,
+        subscription: null,
+        plan: null,
+        activeRaffle,
+        currentTickets: [],
+        historicalTickets: [],
+        payments: [],
+        referrals: [],
+        referralUrl: getAppBaseUrl(),
+        sponsors,
+        shabbatGuard: checkShabbatGuard(),
+        demoMembers,
+      });
+    }
+
+    const response = NextResponse.json({
+      ok: true,
+      authenticated: true,
+      mode: liveMode ? "live" : "sandbox",
+      ...portal,
+      referralUrl: `${getAppBaseUrl()}/?ref=${portal.member.referralCode}`,
+      shabbatGuard: checkShabbatGuard(),
+      demoMembers,
     });
 
-  const payments = store.payments.filter((p) => p.memberId === member.id);
-  const referrals = store.referrals.filter(
-    (r) => r.referrerMemberId === member.id
-  );
+    if (shouldSetCookie) {
+      setMemberSessionCookie(response, portal.member.id);
+    }
 
-  const demoMembers = store.members.map((m) => {
-    const sub = store.subscriptions.find((s) => s.memberId === m.id);
-    const p = sub ? getPlanBySlug(sub.planSlug) : null;
-    return {
-      id: m.id,
-      fullName: m.fullName,
-      email: m.email,
-      planName: p?.name ?? "Sin plan",
-      status: sub?.status ?? "pending",
-    };
-  });
-
-  return NextResponse.json({
-    ok: true,
-    member,
-    subscription,
-    plan,
-    activeRaffle,
-    currentTickets,
-    historicalTickets,
-    payments,
-    referrals,
-    referralUrl: `${getAppBaseUrl()}/?ref=${member.referralCode}`,
-    sponsors: store.sponsors,
-    shabbatGuard: checkShabbatGuard(),
-    demoMembers,
-  });
+    return response;
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Error cargando el portal del socio";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }
