@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #fafbfd;
+  --navy-950: #071529;
+  --navy-900: #0b1f3a;
+  --navy-800: #14335c;
+  --gold-500: #d4a039;
+  --gold-600: #b88424;
+  --gold-100: #fdf6e3;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: #0b1f3a;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.bg-or-hero {
+  background: radial-gradient(
+      circle at 85% 15%,
+      rgba(212, 160, 57, 0.22) 0%,
+      rgba(212, 160, 57, 0) 45%
+    ),
+    radial-gradient(
+      circle at 12% 85%,
+      rgba(37, 99, 235, 0.16) 0%,
+      rgba(11, 31, 58, 0) 48%
+    ),
+    linear-gradient(135deg, #071529 0%, #0b1f3a 52%, #132f57 100%);
+}
