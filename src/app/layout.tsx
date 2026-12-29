@@ -1,13 +1,25 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  JetBrains_Mono,
+  Newsreader,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import "./globals.css";
 import { Footer } from "@/components/Footer";
 import { GrokChatWidget } from "@/components/GrokChatWidget";
+import { MotionProvider } from "@/components/motion-primitives";
 import { Navbar } from "@/components/Navbar";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-serif",
   display: "swap",
 });
 
@@ -31,13 +43,15 @@ export default function RootLayout({
   return (
     <html
       lang="es-MX"
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${plusJakarta.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen flex flex-col bg-[#FAFBFD] text-[#0B1F3A]">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
-        <GrokChatWidget />
+      <body className="min-h-screen flex flex-col bg-[#F8F6F1] text-[#09172A] selection:bg-[#D8B76A]/30 selection:text-[#09172A]">
+        <MotionProvider>
+          <Navbar />
+          <main className="flex-1">{children}</main>
+          <Footer />
+          <GrokChatWidget />
+        </MotionProvider>
       </body>
     </html>
   );

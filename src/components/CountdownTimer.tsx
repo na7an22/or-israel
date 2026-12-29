@@ -42,16 +42,13 @@ export function CountdownTimer({ closesAt }: { closesAt: string }) {
   ];
 
   return (
-    <div className="grid grid-cols-4 gap-2 sm:gap-3">
+    <div className="grid grid-cols-4 divide-x divide-white/[0.1] overflow-hidden rounded-2xl border border-white/[0.12] bg-white/[0.04]">
       {boxes.map((box) => (
-        <div
-          key={box.label}
-          className="rounded-xl border border-white/15 bg-white/10 px-2 py-2.5 text-center backdrop-blur-sm"
-        >
-          <div className="font-mono-code text-xl font-bold text-white sm:text-2xl">
+        <div key={box.label} className="px-2 py-3 text-center">
+          <div className="font-mono-code text-lg font-medium tabular-nums tracking-tight text-[#FAF8F3] sm:text-xl">
             {String(box.value).padStart(2, "0")}
           </div>
-          <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#F2C96B]">
+          <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.16em] text-[#D8B76A]/90">
             {box.label}
           </div>
         </div>
