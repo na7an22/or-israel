@@ -13,9 +13,10 @@ import {
   createOrUpdateMemberWithSubscription,
   findMemberByQuery,
   getActiveRaffle,
+  getMemberPortalData,
   getPlanBySlug,
-  getStore,
-} from "@/lib/store";
+  listPlans,
+} from "@/lib/repository";
 import type { PlanSlug } from "@/lib/types";
 
 export interface AssistantMessage {
@@ -141,10 +142,11 @@ async function executeTool(
   toolName: string,
   rawArgs: Record<string, unknown>
 ): Promise<{ payload: unknown; summary: string }> {
-  const store = getStore();
-
   if (toolName === "get_plans_and_active_raffle") {
-    const raffle = getActiveRaffle();
+    const [raffle, plans] = await Promise.all([
+      getActiveRaffle(),
+      listPlans(),
+    ]);
     const payload = {
       shul: "Or Israel México (Tecamachalco)",
       activeRaffle: {
@@ -155,7 +157,7 @@ async function executeTool(
         closesAt: formatDateEs(raffle.closesAt),
         sponsor: raffle.sponsorName,
       },
-      plans: store.plans.map((p) => ({
+      plans: plans.map((p) => ({
         slug: p.slug,
         name: p.name,
         amountMxn: p.amountMxn,
@@ -166,31 +168,30 @@ async function executeTool(
     };
     return {
       payload,
-      summary: `Rifa ${raffle.monthLabel} (${raffle.standardPrize}) + 3 planes`,
+      summary: `Rifa ${raffle.monthLabel} (${raffle.standardPrize}) + ${plans.length} planes`,
     };
   }
 
   if (toolName === "lookup_member_tickets") {
     const identifier = String(rawArgs.identifier || "").trim();
-    const member = findMemberByQuery(identifier);
-    const raffle = getActiveRaffle();
+    const member = await findMemberByQuery(identifier);
 
     if (!member) {
       return {
         payload: {
           found: false,
           message:
-            "No encontré un socio con ese dato. Prueba con el correo o teléfono registrado (en demo puedes probar con david.levy@ejemplo.mx, isaac.smeke@ejemplo.mx o miriam.mizrahi@ejemplo.mx).",
+            "No encontré un socio con ese dato. Prueba con el correo, teléfono WhatsApp o código de socio registrado.",
         },
         summary: `Sin coincidencia para "${identifier}"`,
       };
     }
 
-    const sub = store.subscriptions.find((s) => s.memberId === member.id);
-    const plan = sub ? getPlanBySlug(sub.planSlug) : null;
-    const currentTickets = store.tickets.filter(
-      (t) => t.memberId === member.id && t.raffleId === raffle.id
-    );
+    const portal = await getMemberPortalData(member.id);
+    const raffle = portal?.activeRaffle ?? (await getActiveRaffle());
+    const plan = portal?.plan ?? null;
+    const sub = portal?.subscription ?? null;
+    const currentTickets = portal?.currentTickets ?? [];
 
     const payload = {
       found: true,
@@ -206,7 +207,7 @@ async function executeTool(
         premiumEligible: t.isPremiumEligible,
       })),
       referralCode: member.referralCode,
-      portalUrl: `${getAppBaseUrl()}/mi-cuenta?memberId=${member.id}`,
+      portalUrl: `${getAppBaseUrl()}/mi-cuenta`,
     };
 
     return {
@@ -217,7 +218,7 @@ async function executeTool(
 
   if (toolName === "create_subscription_checkout_link") {
     const slug = (rawArgs.plan_slug as PlanSlug) || "tora";
-    const plan = getPlanBySlug(slug);
+    const plan = await getPlanBySlug(slug);
     const fullName = String(rawArgs.full_name || "Nuevo Socio Or Israel");
     const email = String(rawArgs.email || `socio.${Date.now()}@ejemplo.mx`);
     const phone = normalizeMexicanPhone(String(rawArgs.phone || "+525500000000"));
@@ -230,7 +231,7 @@ async function executeTool(
     });
 
     if (rawArgs.email) {
-      createOrUpdateMemberWithSubscription({
+      await createOrUpdateMemberWithSubscription({
         fullName,
         email,
         phoneE164: phone,
@@ -262,7 +263,7 @@ async function executeTool(
     const summary = String(rawArgs.summary || "Solicitud de atención personalizada");
     const ticketId = `COM-${Math.floor(100 + Math.random() * 899)}`;
 
-    appendMessageLog({
+    await appendMessageLog({
       memberId: null,
       memberName: contact,
       channel: "whatsapp",

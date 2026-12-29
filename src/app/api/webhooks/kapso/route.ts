@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { normalizeMexicanPhone } from "@/lib/format";
 import { runGrokAssistant } from "@/lib/grok";
 import { sendKapsoWhatsApp, verifyKapsoWebhookSignature } from "@/lib/kapso";
-import { findMemberByQuery, recordWebhookIdempotency } from "@/lib/store";
+import { findMemberByQuery, recordWebhookIdempotency } from "@/lib/repository";
 
 export async function GET() {
   return NextResponse.json({
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
         `kapso_evt_${crypto.randomBytes(4).toString("hex")}`
     );
 
-    const { alreadyProcessed } = recordWebhookIdempotency({
+    const { alreadyProcessed } = await recordWebhookIdempotency({
       provider: "kapso",
       externalEventId,
       eventType: String(payload?.event || "whatsapp.message.received"),
@@ -79,8 +79,8 @@ export async function POST(request: Request) {
 
     const phoneE164 = normalizeMexicanPhone(rawPhone);
     const matchedMember =
-      (bsuid ? findMemberByQuery(bsuid) : undefined) ||
-      findMemberByQuery(phoneE164);
+      (bsuid ? await findMemberByQuery(bsuid) : null) ||
+      (await findMemberByQuery(phoneE164));
 
     const assistantResult = await runGrokAssistant({
       messages: [{ role: "user", content: textBody }],
@@ -90,7 +90,9 @@ export async function POST(request: Request) {
     const delivery = await sendKapsoWhatsApp({
       memberId: matchedMember?.id ?? null,
       memberName:
-        matchedMember?.fullName || contactObj?.profile?.name || "Visitante WhatsApp",
+        matchedMember?.fullName ||
+        contactObj?.profile?.name ||
+        "Visitante WhatsApp",
       toPhoneE164: phoneE164,
       template: "assistant_reply",
       variables: {

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { requireAdminAuth } from "@/lib/auth";
 import { buildRaffleResultsEmail } from "@/lib/email-templates";
 import { sendKapsoWhatsApp } from "@/lib/kapso";
+import { executeAuditableDraw, listMembers } from "@/lib/repository";
 import { sendTransactionalEmail } from "@/lib/resend";
-import { executeAuditableDraw, getStore } from "@/lib/store";
 
 const drawSchema = z.object({
   seed: z.string().trim().max(120).optional(),
@@ -15,6 +16,9 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const authError = await requireAdminAuth();
+  if (authError) return authError;
+
   try {
     const { id } = await context.params;
     const rawBody = await request.json().catch(() => ({}));
@@ -26,7 +30,7 @@ export async function POST(
       );
     }
 
-    const result = executeAuditableDraw({
+    const result = await executeAuditableDraw({
       raffleId: id,
       seed: parsed.data.seed,
     });
@@ -90,8 +94,8 @@ export async function POST(
     }
 
     if (parsed.data.broadcastToMembers) {
-      const store = getStore();
-      const others = store.members.filter(
+      const members = await listMembers();
+      const others = members.filter(
         (m) => m.id !== result.winnerMember.id && m.notifyEmail
       );
       for (const m of others) {

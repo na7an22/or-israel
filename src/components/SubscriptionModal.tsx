@@ -370,7 +370,7 @@ export function SubscriptionModal({
 
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Link
-                  href={`/mi-cuenta?memberId=${checkout.memberId}`}
+                  href="/mi-cuenta"
                   onClick={onClose}
                   className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#14335C]"
                 >

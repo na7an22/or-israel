@@ -10,13 +10,12 @@ import {
   fetchMercadoPagoPaymentStatus,
   verifyMercadoPagoSignature,
 } from "@/lib/mercadopago";
-import { sendTransactionalEmail } from "@/lib/resend";
 import {
-  getActiveRaffle,
   recordApprovedPaymentAndIssueTickets,
   recordRejectedPayment,
   recordWebhookIdempotency,
-} from "@/lib/store";
+} from "@/lib/repository";
+import { sendTransactionalEmail } from "@/lib/resend";
 
 export async function GET() {
   return NextResponse.json({
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
         `mp_evt_${dataId ?? crypto.randomBytes(4).toString("hex")}_${payload?.action ?? "updated"}`
     );
 
-    const { alreadyProcessed } = recordWebhookIdempotency({
+    const { alreadyProcessed } = await recordWebhookIdempotency({
       provider: "mercadopago",
       externalEventId,
       eventType,
@@ -71,7 +70,8 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         idempotent: true,
-        message: "Evento ya procesado anteriormente; sin emisión duplicada de folios.",
+        message:
+          "Evento ya procesado anteriormente; sin emisión duplicada de folios.",
       });
     }
 
@@ -116,17 +116,18 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         ignored: true,
-        reason: "Evento recibido sin subscription_id / preapproval_id local asociado.",
+        reason:
+          "Evento recibido sin subscription_id / preapproval_id local asociado.",
       });
     }
 
     if (paymentStatus === "rejected") {
-      const { payment, member, plan } = recordRejectedPayment({
-        subscriptionId,
-        mpPaymentId,
-        failureReason: payload?.failure_reason,
-      });
-      const activeRaffle = getActiveRaffle();
+      const { payment, member, plan, raffle: activeRaffle } =
+        await recordRejectedPayment({
+          subscriptionId,
+          mpPaymentId,
+          failureReason: payload?.failure_reason,
+        });
 
       const notifications: string[] = [];
       if (member.notifyWhatsapp) {
@@ -177,12 +178,13 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         status: "pending",
-        message: "Pago en proceso; los folios se emiten al confirmarse como approved.",
+        message:
+          "Pago en proceso; los folios se emiten al confirmarse como approved.",
       });
     }
 
     // Pago APPROVED: emitir folios automáticos + bonos de referido + disparar Kapso & Resend
-    const result = recordApprovedPaymentAndIssueTickets({
+    const result = await recordApprovedPaymentAndIssueTickets({
       subscriptionId,
       mpPaymentId,
       amountMxn,
