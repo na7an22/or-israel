@@ -306,12 +306,7 @@ export function MemberPortalClient({
           transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
           className="rounded-[28px] border border-[#09172A]/[0.09] bg-white p-8 shadow-[0_24px_60px_-32px_rgba(9,23,42,0.18)] sm:p-10"
         >
-          <OrIsraelLogo
-            variant="dark"
-            size="md"
-            showSubtitle
-            subtitle="Portal del Socio"
-          />
+          <OrIsraelLogo variant="dark" size="md" />
 
           <div className="mt-7 h-px bg-[#09172A]/[0.07]" />
 

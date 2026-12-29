@@ -399,12 +399,7 @@ export function AdminDashboardClient({
           transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
           className="rounded-[28px] border border-[#09172A]/[0.09] bg-white p-8 shadow-[0_24px_60px_-32px_rgba(9,23,42,0.18)] sm:p-10"
         >
-          <OrIsraelLogo
-            variant="dark"
-            size="md"
-            showSubtitle
-            subtitle="Acceso Privado · Comité"
-          />
+          <OrIsraelLogo variant="dark" size="md" />
 
           <div className="mt-7 h-px bg-[#09172A]/[0.07]" />
 
@@ -523,12 +518,7 @@ export function AdminDashboardClient({
       {/* Header */}
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
-          <OrIsraelLogo
-            variant="dark"
-            size="sm"
-            showSubtitle
-            subtitle="Comité Or Israel · Tecamachalco"
-          />
+          <OrIsraelLogo variant="dark" size="sm" />
           <h1 className="font-serif-editorial mt-4 text-3xl font-normal tracking-[-0.02em] text-[#09172A] sm:text-4xl">
             Panel de Administración y{" "}
             <span className="italic text-[#9A7426]">Sorteos</span>

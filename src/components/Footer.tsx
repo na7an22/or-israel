@@ -8,13 +8,8 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
         <div className="grid gap-12 md:grid-cols-12">
           <div className="md:col-span-6">
-            <Link href="/" className="group inline-flex items-center">
-              <OrIsraelLogo
-                variant="light"
-                size="md"
-                showSubtitle
-                subtitle="Club de Socios y Rifas Mensuales"
-              />
+            <Link href="/" className="group inline-flex items-center" aria-label="Or Israel México">
+              <OrIsraelLogo variant="light" size="lg" />
             </Link>
             <p className="mt-6 max-w-md text-sm leading-relaxed text-slate-400">
               Tu aportación mensual recurrente sostiene las tefilot diarias, los

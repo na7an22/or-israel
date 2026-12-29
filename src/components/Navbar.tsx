@@ -23,13 +23,12 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#09172A]/[0.07] bg-[#F8F6F1]/85 backdrop-blur-xl">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-5 sm:px-8">
-        <Link href="/" className="group inline-flex items-center">
-          <OrIsraelLogo
-            variant="dark"
-            size="md"
-            showSubtitle
-            subtitle="Tecamachalco · Club de Socios"
-          />
+        <Link
+          href="/"
+          className="group inline-flex shrink-0 items-center"
+          aria-label="Or Israel México"
+        >
+          <OrIsraelLogo size="md" priority />
         </Link>
 
         <nav
